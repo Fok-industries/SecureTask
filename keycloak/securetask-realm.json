@@ -1,0 +1,107 @@
+{
+  "realm": "securetask",
+  "enabled": true,
+  "sslRequired": "none",
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      {
+        "name": "task-user"
+      },
+      {
+        "name": "task-admin"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "securetask-bff",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "securetask-demo-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:8080/api/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8080/"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles in ID token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "multivalued": "true",
+            "claim.name": "task_roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "alice",
+      "lastName": "Demo",
+      "email": "alice@example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Alice-demo-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "task-user"
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "bob",
+      "lastName": "Demo",
+      "email": "bob@example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Bob-demo-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "task-user"
+      ]
+    },
+    {
+      "username": "manager",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "manager",
+      "lastName": "Demo",
+      "email": "manager@example.invalid",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Manager-demo-123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "task-user",
+        "task-admin"
+      ]
+    }
+  ]
+}

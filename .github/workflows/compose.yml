@@ -1,0 +1,25 @@
+name: SecureTask
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: docker compose up --build -d --wait --wait-timeout 600
+      - run: python3 tests/live.py
+      - run: |
+          docker compose stop keycloak1
+          sleep 15
+          python3 tests/live.py --single
+          docker compose start keycloak1
+          docker compose up -d --wait --wait-timeout 300
+          python3 tests/live.py
+      - if: always()
+        run: |
+          docker compose ps -a
+          docker compose logs keycloak1 keycloak2 | grep -E 'ISPN000094|ERROR|started in' || true
+          docker compose down
