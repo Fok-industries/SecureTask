@@ -10,7 +10,7 @@ docker compose up --build -d
 docker compose ps
 docker compose logs -f keycloak1 keycloak2
 ```
-Дождитесь healthy у обеих реплик. Ctrl+C прекращает просмотр логов, не контейнеры. Откройте **http://localhost:8080** (не 127.0.0.1:8080, поскольку redirect URI фиксирован). Консоль: http://localhost:8080/auth/admin/ — admin / admin-demo-only. Realm securetask создаётся при первом запуске первой реплики. Повторный запуск не перезаписывает realm.
+Дождитесь healthy у обеих реплик. Ctrl+C прекращает просмотр логов, не контейнеры. Откройте **http://localhost:8081** (не 127.0.0.1:8081, поскольку redirect URI фиксирован). Консоль: http://localhost:8081/auth/admin/ — admin / admin-demo-only. Realm securetask создаётся при первом запуске первой реплики. Повторный запуск не перезаписывает realm.
 
 | Пользователь | Пароль | Права |
 |---|---|---|
@@ -19,17 +19,17 @@ docker compose logs -f keycloak1 keycloak2
 | manager | Manager-demo-123 | все задачи, создание, удаление |
 
 ## Проверка
-1. Без входа `curl -i http://localhost:8080/api/tasks` (в Windows `curl.exe`) должен вернуть 401.
+1. Без входа `curl -i http://localhost:8081/api/tasks` (в Windows `curl.exe`) должен вернуть 401.
 2. Войти как alice, создать задачу. Выйти (при необходимости подтвердить выход в Keycloak). Войти как bob, убедиться, что задача alice не видна. Создать другую задачу. Войти как manager, проверить обе задачи и удаление.
 3. Проверка 403: под alice в консоли браузера DevTools выполнить `fetch('/api/tasks/1',{method:'DELETE'}).then(r=>console.log(r.status))`.
-4. Посмотреть `docker compose logs keycloak1 keycloak2` и найти сообщения JGroups/ISPN о представлении кластера из двух членов. Запустить несколько запросов `curl.exe -i http://localhost:8080/auth/realms/securetask/.well-known/openid-configuration` и сравнить заголовок X-Keycloak-Upstream. На Linux заменить curl.exe на curl.
+4. Посмотреть `docker compose logs keycloak1 keycloak2` и найти сообщения JGroups/ISPN о представлении кластера из двух членов. Запустить несколько запросов `curl.exe -i http://localhost:8081/auth/realms/securetask/.well-known/openid-configuration` и сравнить заголовок X-Keycloak-Upstream. На Linux заменить curl.exe на curl.
 5. `docker compose stop keycloak1` — повторить discovery и вход в новом приватном окне. Ожидается работа через keycloak2; незавершённый запрос в момент отказа может потребовать повторного входа. Существующая BFF-сессия работает независимо до истечения срока. `docker compose start keycloak1` — восстановить, проверить состав кластера. Аналогично остановить keycloak2 после восстановления первой.
 6. `docker compose down` и `docker compose up -d` — проверить сохранение задач. `docker compose down -v` удаляет обе БД и все данные (только для полного сброса).
 
 ## Эксплуатация и ограничения
 BFF проверяет подпись ID token (JWKS), issuer, audience, срок, nonce; code flow использует state, PKCE S256 и секрет клиента. В браузере только временная подписанная cookie состояния и непрозрачный идентификатор сессии, не OAuth-токены. Сессия хранится в app-db не дольше 5 минут, затем нужен повторный вход (SSO может его упростить). Роль фиксируется на срок сессии; немедленный отзыв и refresh не реализованы. Проверка Origin защищает изменяющие запросы. Пароли в realm и compose заведомо демонстрационные. Для production нужны HTTPS, защищённые cookies, секреты вне репозитория, поддерживаемая актуальная версия, резервирование БД, BFF и proxy на независимых хостах, мониторинг и резервные копии. Две реплики на одной машине не дают полной HA.
 
-Если запуск не удался: `docker compose ps -a`, `docker compose logs --tail=150 keycloak1 keycloak2 bff nginx identity-db app-db`. Если порт 8080 занят, освободите его (смена порта требует согласованной правки issuer и redirect URI). Если не хватает памяти, увеличьте лимит Docker. Не удаляйте volumes без необходимости.
+Если запуск не удался: `docker compose ps -a`, `docker compose logs --tail=150 keycloak1 keycloak2 bff nginx identity-db app-db`. Если порт 8081 занят, освободите его (смена порта требует согласованной правки issuer и redirect URI). Если не хватает памяти, увеличьте лимит Docker. Не удаляйте volumes без необходимости.
 
 ## GitHub
 Создайте пустой репозиторий SecureTask на GitHub. В каталоге проекта:
@@ -71,3 +71,17 @@ python -m pip install "cryptography>=44"
 python tests/sizing.py
 ```
 Последний скрипт измеряет только хэширование. В tests/measurement.txt сохранены медианы в мс и строки с числом пользователей, входами/с, оценкой vCPU и лимитом на реплику. Приняты 30% входов за 600 с, 20 мс CPU на прочие операции, целевая загрузка 70%, минимум 2 vCPU. Параметры алгоритмов для сравнения заданы в скрипте. Политика паролей realm остаётся штатной. Лимиты стенда 2 CPU и 2 ГиБ на узел рассчитаны на демонстрацию.
+
+## Если раньше SecureTask запускался на порту 8080
+
+В существующей БД Keycloak сохранены старые адреса клиента: стартовый импорт realm их не заменяет. Данные и volumes удалять не требуется.
+
+1. В консоли http://localhost:8081/auth/admin/ войдите под admin / admin-demo-only.
+2. Выберите realm securetask (не master), затем Clients → securetask-bff → Settings → Access settings.
+3. В Valid redirect URIs замените прежнюю запись на `http://localhost:8081/api/callback`.
+4. В Valid post logout redirect URIs замените запись на `http://localhost:8081/`.
+5. Нажмите Save. Откройте http://localhost:8081 в новом приватном окне и проверьте вход alice / Alice-demo-123.
+
+## Тёмная тема SecureTask
+
+Стили приложения находятся в frontend/index.html. Если обновляете только этот файл в уже работающем проекте, выполните `docker compose up -d --build nginx`, затем Ctrl+F5 в браузере. Страница входа Keycloak оформляется отдельно средствами Keycloak.

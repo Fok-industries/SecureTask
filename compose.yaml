@@ -8,7 +8,7 @@ x-keycloak: &kc
     KC_DB_URL: jdbc:postgresql://identity-db:5432/keycloak
     KC_DB_USERNAME: keycloak
     KC_DB_PASSWORD: kc_demo_password
-    KC_HOSTNAME: http://localhost:8080/auth
+    KC_HOSTNAME: http://localhost:8081/auth
     KC_HTTP_RELATIVE_PATH: /auth
     KC_HTTP_ENABLED: 'true'
     KC_PROXY_HEADERS: xforwarded
@@ -64,7 +64,7 @@ services:
       app-db: {condition: service_healthy}
   nginx:
     build: ./frontend
-    ports: ['127.0.0.1:8080:80']
+    ports: ['127.0.0.1:8081:80']
     depends_on:
       keycloak1: {condition: service_healthy}
       keycloak2: {condition: service_healthy}

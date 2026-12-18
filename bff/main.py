@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field
 
-PUBLIC = 'http://localhost:8080'
+PUBLIC = 'http://localhost:8081'
 ISSUER = PUBLIC + '/auth/realms/securetask'
 INTERNAL = 'http://nginx/auth/realms/securetask/protocol/openid-connect'
 CLIENT = 'securetask-bff'
@@ -55,7 +55,7 @@ async def callback(request: Request, code: str, state: str):
     if not saved.get('state') or not secrets.compare_digest(state, saved['state']):
         raise HTTPException(400, 'Invalid state')
     try:
-        async with httpx.AsyncClient(trust_env=False, timeout=15, headers={'Host':'localhost:8080'}) as h:
+        async with httpx.AsyncClient(trust_env=False, timeout=15, headers={'Host':'localhost:8081'}) as h:
             r = await h.post(INTERNAL + '/token', data=dict(grant_type='authorization_code', client_id=CLIENT, client_secret=SECRET, code=code, redirect_uri=CALLBACK, code_verifier=saved['verifier']))
             r.raise_for_status()
             tokens = r.json()
